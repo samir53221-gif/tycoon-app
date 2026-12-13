@@ -82,6 +82,28 @@ function send(text){text=(text||"").trim();if(!text)return;var m=cur();var reply
  m.history.push({role:"me",text:E.redact(text),ts:Date.now()});m.history.push({role:"bot",text:reply,ts:Date.now()});
  if(m.sync){m.seq=(m.seq||0)+1;queueUp(m,{k:"turn",n:m.seq,me:E.redact(text),bot:reply,facts:m.facts,stage:m.stage,ts:Date.now()});}
  if(m.history.length>400)m.history=m.history.slice(-400);if(m.qa.length>200)m.qa=m.qa.slice(-200);save();render();if(S.autoSpeak)speak(reply,lastBtn());}
+/* Permanent customer inbox: the installed Home Screen app (bare URL, no #sync) listens here for every new Bank Officer order sent from @Tiqon_bot. */
+var INBOX="tycoon-inbox-ahmed-9b4f2e1a7c8d",SEEN_KEY="tycoon_seen_sync_ids",inboxBusy=false;
+function seenIds(){try{var a=JSON.parse(localStorage.getItem(SEEN_KEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return [];}}
+function markSeen(id){var a=seenIds();if(a.indexOf(id)<0){a.push(id);if(a.length>200)a=a.slice(-200);try{localStorage.setItem(SEEN_KEY,JSON.stringify(a));}catch(e){}}}
+function toast(m){var old=$("toast");if(old)old.remove();var d=document.createElement("div");d.id="toast";d.setAttribute("role","status");
+ d.style.cssText="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:99;background:#0F2942;color:#fff;border:1px solid #d4af37;border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:15px;display:flex;align-items:center;gap:10px";
+ var t=document.createElement("span");t.style.flex="1";t.textContent="📩 New message from "+E.BANKS[m.bank].name;d.appendChild(t);
+ var b=document.createElement("button");b.type="button";b.textContent="▶ Play";b.style.cssText="background:#d4af37;color:#0F2942;border:0;border-radius:10px;padding:7px 12px;font-weight:700";
+ b.onclick=function(){var x=document.querySelectorAll("#msgs .play");speak(m.history[0].text,x.length?x[0]:null);d.remove();};d.appendChild(b);
+ var c=document.createElement("button");c.type="button";c.textContent="✕";c.setAttribute("aria-label","Close");c.style.cssText="background:none;border:0;color:#fff;font-size:16px";c.onclick=function(){d.remove();};d.appendChild(c);
+ document.body.appendChild(d);setTimeout(function(){if(d.parentNode)d.remove();},12000);}
+function pollInbox(){if(inboxBusy||document.hidden)return;inboxBusy=true;
+ fetch(RELAY+"/"+INBOX+"/json?poll=1&since="+encodeURIComponent(S.inboxSince||"2h"),{cache:"no-store",referrerPolicy:"no-referrer"}).then(function(r){if(!r.ok)throw new Error("inbox "+r.status);return r.text();}).then(function(t){
+  var seen=seenIds(),added=null;
+  t.split("\n").forEach(function(l){if(!l.trim())return;var ev;try{ev=JSON.parse(l);}catch(e){return;}if(ev.event!=="message")return;S.inboxSince=ev.id;
+   var p;try{p=JSON.parse(ev.message);}catch(e){return;}if(!p||p.type!=="new_lead")return;var sid=String(p.sync_id||"").toLowerCase();if(!SYNC_RX.test(sid)||seen.indexOf(sid)>=0)return;
+   seen.push(sid);markSeen(sid);for(var i=0;i<S.leads.length;i++)if(S.leads[i].sync===sid)return;
+   var m=E.newSession({name:String(p.name||""),bank:E.BANKS[p.bank]?p.bank:"bmo",product:String(p.product||"mortgage"),note:String(p.note||"")});
+   if(p.greeting)m.history[0].text=E.redact(String(p.greeting)).slice(0,2000);m.sync=sid;m.seq=0;m.outbox=[];m.downSince="all";m.fromInbox=true;S.leads.push(m);added=m;
+   queueUp(m,{k:"open",name:m.name,bank:m.bank,product:m.product,greeting:m.history[0].text,ts:Date.now()});});
+  inboxBusy=false;save();if(added){S.active=added.id;save();render();show("c");toast(added);if(S.autoSpeak)speak(added.history[0].text,null);}
+ }).catch(function(){inboxBusy=false;});}
 load();linkFromHash();
 window.addEventListener("hashchange",function(){linkFromHash();render();show("c");});
 E.BANK_IDS.forEach(function(id){var o=document.createElement("option");o.value=id;o.textContent=E.BANKS[id].name;$("oBank").appendChild(o);});
@@ -101,6 +123,6 @@ mic.onclick=function(){if(!SR){alert("Voice input isn't available in this browse
  rec.onerror=function(){};rec.onend=function(){mic.classList.remove("rec");rec=null;var t=finalT||$("inp").value;if(t.trim()){$("inp").value="";send(t);}};
  try{rec.start();}catch(e){mic.classList.remove("rec");rec=null;}};
 $("finish").onclick=finishSend;$("dlTxt").onclick=dlTxt;$("dlPdf").onclick=dlPdf;
-render();flush();setInterval(pollDown,6000);setTimeout(pollDown,800);document.addEventListener("visibilitychange",function(){if(!document.hidden){pollDown();flush();}});
+render();flush();setInterval(pollDown,6000);setTimeout(pollDown,800);pollInbox();setInterval(pollInbox,4000);document.addEventListener("visibilitychange",function(){if(!document.hidden){pollInbox();pollDown();flush();}});
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});}
 })();
