@@ -6,7 +6,8 @@ var E=window.TycoonEngine,KEY="tycoon.app.v1",S;
 var RELAY="https://ntfy.sh",SYNC_RX=/^[0-9a-f]{32}$/;
 function $(id){return document.getElementById(id);}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){S=null;}
- if(!S||!S.leads||!S.leads.length){var m=E.newSession({name:"Ahmed",bank:"bmo",product:"mortgage",note:"Called the bank about a residential mortgage."});S={leads:[m],active:m.id,autoSpeak:false};save();}}
+ if(!S||!S.leads||!S.leads.length){var m=E.newSession({name:"Ahmed",bank:"bmo",product:"mortgage",note:"Called the bank about a residential mortgage."});S={leads:[m],active:m.id,autoSpeak:false};save();}
+ (function(){var ids={};(S.leads||[]).forEach(function(m,k){if(ids[m.id]){var act=S.active===m.id&&k===S.leads.length-1;m.id=m.id+"-"+k;if(act)S.active=m.id;}ids[m.id]=1;});})();}
 function linkFromHash(){var h=location.hash||"";if(h.indexOf("sync=")<0)return;var q=new URLSearchParams(h.slice(1)),sid=(q.get("sync")||"").toLowerCase();
  try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
  if(!SYNC_RX.test(sid))return;for(var i=0;i<S.leads.length;i++)if(S.leads[i].sync===sid){S.active=S.leads[i].id;save();return;}

@@ -152,7 +152,7 @@ function offeredList(bank){return bank.products.map(label).join(", ");}
 
 function greeting(m){var b=BANKS[m.bank];var p=m.product||"mortgage";
  return "Hi "+(m.name||"there")+", this is the "+b.name+" Loan Assistant following up on your call with our team about "+PHRASE[p]+". How can I help you get started today? Feel free to ask any questions about "+b.name+"'s "+SHORT[p]+" options or share the approximate loan amount you're looking for.";}
-function newSession(o){var m={id:"lead-"+Date.now().toString(36),bank:BANKS[o.bank]?o.bank:"bmo",name:String(o.name||"").slice(0,40),product:o.product||"mortgage",note:redact(String(o.note||"").slice(0,300)),facts:{},awaiting:null,stage:"chat",qa:[],history:[],flags:[],created:new Date().toISOString()};
+function newSession(o){var m={id:"lead-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),bank:BANKS[o.bank]?o.bank:"bmo",name:String(o.name||"").slice(0,40),product:o.product||"mortgage",note:redact(String(o.note||"").slice(0,300)),facts:{},awaiting:null,stage:"chat",qa:[],history:[],flags:[],created:new Date().toISOString()};
  if(BANKS[m.bank].products.indexOf(m.product)<0)m.product=BANKS[m.bank].products[0];
  m.history.push({role:"bot",text:greeting(m),ts:Date.now()});return m;}
 function art(s){return /^[aeiou]/i.test(s)?"an ":"a ";}
