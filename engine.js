@@ -155,13 +155,14 @@ function greeting(m){var b=BANKS[m.bank];var p=m.product||"mortgage";
 function newSession(o){var m={id:"lead-"+Date.now().toString(36),bank:BANKS[o.bank]?o.bank:"bmo",name:String(o.name||"").slice(0,40),product:o.product||"mortgage",note:redact(String(o.note||"").slice(0,300)),facts:{},awaiting:null,stage:"chat",qa:[],history:[],flags:[],created:new Date().toISOString()};
  if(BANKS[m.bank].products.indexOf(m.product)<0)m.product=BANKS[m.bank].products[0];
  m.history.push({role:"bot",text:greeting(m),ts:Date.now()});return m;}
-function notOffered(b,p){var s=b.name+" doesn't offer a "+label(p).toLowerCase()+" under its current lending policy. At "+b.name+" I can help you apply for: "+offeredList(b)+".";
+function art(s){return /^[aeiou]/i.test(s)?"an ":"a ";}
+function notOffered(b,p){var s=b.name+" doesn't offer "+art(label(p))+label(p).toLowerCase()+" under its current lending policy. At "+b.name+" I can help you apply for: "+offeredList(b)+".";
  if(b.notOffered[p])s+="\nWhy: "+b.notOffered[p];return s;}
 function offerAnswer(b,p){if(p&&b.products.indexOf(p)<0)return notOffered(b,p);
  if(p){var f=factsFor(b,p),s=b.name+" offers "+label(p)+".";if(f.length)s+=" From "+b.name+"'s published information:\n- "+f.join("\n- ");
   return s+"\nWould you like to start your "+SHORT[p]+" request? Just tell me the approximate amount you need.";}
  var s2="At "+b.name+" I can help you with: "+offeredList(b)+".";var no=Object.keys(b.notOffered).map(function(k){return label(k).toLowerCase();});
- if(no.length)s2+=" "+b.name+" does not offer a "+no.join(" or a ")+" under its current lending policy.";return s2+"\nWhich one are you interested in?";}
+ if(no.length)s2+=" "+b.name+" does not offer "+no.map(function(x){return art(x)+x;}).join(" or ")+" under its current lending policy.";return s2+"\nWhich one are you interested in?";}
 function docsAnswer(b,p){if(!p)return "The documents depend on the loan. At "+b.name+" I can help with "+offeredList(b)+" - which one are you considering? Then I'll give you the exact checklist.";
  var docs=DOCS[p].concat(b.extraDocs[p]||[]);var s="For a "+b.name+" "+label(p).toLowerCase()+", the file checklist is:\n- "+docs.join("\n- ")+"\nYour "+b.name+" loan officer confirms the final list for your situation.";
  var notes=b.notes.filter(function(n){return p==="smb"||n.toLowerCase().indexOf("business")<0;});if(notes.length)s+="\n"+b.name+"'s published requirements: "+notes.join(" ");

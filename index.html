@@ -54,7 +54,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 <div class="tabs"><button id="tabCust" class="on">Customer</button><button id="tabOff">Bank Officer</button></div>
 <main>
 <section id="vCust" class="view on">
- <div class="sub"><span id="who">Customer: Ahmed</span><label><input type="checkbox" id="autoSpeak"> Auto-speak replies</label></div>
+ <div class="sub"><span id="who">Customer: Ahmed</span><span style="display:flex;gap:10px;align-items:center"><select id="voiceSel" aria-label="Voice" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;font-size:12px;padding:2px 4px"><option value="m">Male voice</option><option value="f">Female voice</option></select><label><input type="checkbox" id="autoSpeak"> Auto-speak</label></span></div>
  <div id="msgs" aria-live="polite"></div>
  <form class="bar" id="form" autocomplete="off">
   <button type="button" class="rb mic" id="mic" title="Voice note">🎤</button>
@@ -81,6 +81,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 </section>
 </main>
 <script src="./engine.js"></script>
+<script src="./audio-manifest.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
