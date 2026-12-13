@@ -98,7 +98,7 @@ function aiOn(){return !!(S.backend&&aiLive);}
 function aiPill(){var p=$("aiPill");if(!p)return;if(!S.backend||!aiChecked){p.style.display="none";return;}p.style.display="inline-block";
  p.textContent=aiLive?"🤖 AI Live":"⚠️ Offline mode";p.className="pill "+(aiLive?"ai":"offm");}
 function setAi(v){aiLive=!!v;aiChecked=true;aiPill();}
-function tfetch(url,opt,ms){opt=opt||{};var c=window.AbortController?new AbortController():null,t=null;if(c){opt.signal=c.signal;t=setTimeout(function(){try{c.abort();}catch(e){}},ms||25000);}
+function tfetch(url,opt,ms){opt=opt||{};opt.headers=Object.assign({"X-Pinggy-No-Screen":"1"},opt.headers||{});var c=window.AbortController?new AbortController():null,t=null;if(c){opt.signal=c.signal;t=setTimeout(function(){try{c.abort();}catch(e){}},ms||25000);}
  return fetch(url,opt).then(function(r){if(t)clearTimeout(t);return r;},function(e){if(t)clearTimeout(t);throw e;});}
 function checkBackend(){if(!S.backend){aiPill();return Promise.resolve(false);}
  return tfetch(S.backend+"/health",{cache:"no-store",referrerPolicy:"no-referrer"},8000).then(function(r){return r.ok?r.json():null;}).then(function(j){setAi(!!(j&&j.ok));return aiLive;}).catch(function(){setAi(false);return false;});}
@@ -113,6 +113,10 @@ function ttsFor(h){return tfetch(S.backend+"/tts",{method:"POST",headers:{"Conte
   body:JSON.stringify({text:h.text,voice_gender:gender(),lead_id:(cur()&&cur().sync)||"",async_audio:true})},20000).then(function(r){if(!r.ok)throw new Error("tts");return r.json();})
   .then(function(d){if(!d.audio_url)throw new Error("no audio");h.audio=d.audio_url;h.audioG=gender();save();return h.audio;});}
 var SILENT="data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAIAAAD+gBHR0dHR0dHR0dHR0diYmJiYmJiYmJiYmJ8fHx8fHx8fHx8fHx8lpaWlpaWlpaWlpaWsbGxsbGxsbGxsbGxscvLy8vLy8vLy8vLy+Xl5eXl5eXl5eXl5eX///////////////8AAAAATGF2YzYxLjE5AAAAAAAAAAAAAAAAJALUAAAAAAAAA/rLK5WzAAAAAAAAAAAAAAAAAP/zQMQAAAADSAAAAABMQU1FMy4xMDBVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxFsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+var blobs={};
+function loadAudio(u){if(!/^https:/.test(u))return Promise.resolve(u);if(blobs[u])return Promise.resolve(blobs[u]);
+ return tfetch(u,{cache:"force-cache",referrerPolicy:"no-referrer"},60000).then(function(r){if(!r.ok)throw new Error("audio "+r.status);return r.blob();})
+  .then(function(b){if(!b||b.size<1000)throw new Error("audio small");var x=URL.createObjectURL(b.type?b:new Blob([b],{type:"audio/mpeg"}));blobs[u]=x;return x;});}
 function unlockAudio(){try{if(playing)return;player.src=SILENT;var p=player.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}
 /* Natural voice first: the reply's own MP3 -> studio clip -> fresh /tts MP3 -> browser speech only as last resort. */
 function speakMsg(h,btn){
@@ -124,7 +128,9 @@ function speakMsg(h,btn){
  unlockAudio();
  function playUrl(u,retry){if(playing!==job)return;player.onended=function(){if(playing===job)stopAll();};
   player.onerror=function(){if(playing!==job)return;if(retry&&aiOn()){ttsFor(h).then(function(x){playUrl(x,false);}).catch(function(){stopAll();speak(h.text,btn);});}else{stopAll();speak(h.text,btn);}};
-  player.src=u;if(btn)btn.textContent="❚❚ Pause";var pr=player.play();if(pr&&pr.catch)pr.catch(function(){if(playing===job){stopAll();}});}
+  if(btn)btn.textContent="⏳ Loading…";
+  loadAudio(u).then(function(src){if(playing!==job)return;player.src=src;if(btn)btn.textContent="❚❚ Pause";var pr=player.play();if(pr&&pr.catch)pr.catch(function(){if(playing===job){stopAll();}});},
+   function(){if(playing!==job)return;player.onerror();});}
  if(useAudio)playUrl(h.audio,true);
  else ttsFor(h).then(function(u){playUrl(u,false);}).catch(function(){if(playing===job){stopAll();speak(h.text,btn);}});}
 /* Permanent customer inbox: the installed Home Screen app (bare URL, no #sync) listens here for every new Bank Officer order sent from @Tiqon_bot. */
