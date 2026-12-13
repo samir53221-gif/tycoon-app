@@ -147,14 +147,14 @@ function toast(m){var old=$("toast");if(old)old.remove();var d=document.createEl
  document.body.appendChild(d);setTimeout(function(){if(d.parentNode)d.remove();},12000);}
 function pollInbox(){if(inboxBusy||document.hidden)return;inboxBusy=true;
  fetch(RELAY+"/"+INBOX+"/json?poll=1&since="+encodeURIComponent(S.inboxSince||"2h"),{cache:"no-store",referrerPolicy:"no-referrer",signal:(window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(8000):undefined)}).then(function(r){if(!r.ok)throw new Error("inbox "+r.status);return r.text();}).then(function(t){
-  var seen=seenIds(),added=null;
+  var seen=seenIds(),added=null,lastBackend="";
   t.split("\n").forEach(function(l){if(!l.trim())return;var ev;try{ev=JSON.parse(l);}catch(e){return;}if(ev.event!=="message")return;S.inboxSince=ev.id;
-   var p;try{p=JSON.parse(ev.message);}catch(e){return;}if(p&&p.backend_url)setBackend(p.backend_url);if(!p||p.type!=="new_lead")return;var sid=String(p.sync_id||"").toLowerCase();if(!SYNC_RX.test(sid)||seen.indexOf(sid)>=0)return;
+   var p;try{p=JSON.parse(ev.message);}catch(e){return;}if(p&&p.backend_url)lastBackend=p.backend_url;if(!p||p.type!=="new_lead")return;var sid=String(p.sync_id||"").toLowerCase();if(!SYNC_RX.test(sid)||seen.indexOf(sid)>=0)return;
    seen.push(sid);markSeen(sid);for(var i=0;i<S.leads.length;i++)if(S.leads[i].sync===sid)return;
    var m=E.newSession({name:String(p.name||""),bank:E.BANKS[p.bank]?p.bank:"bmo",product:String(p.product||"mortgage"),note:String(p.note||"")});
    if(p.greeting)m.history[0].text=E.redact(String(p.greeting)).slice(0,2000);m.sync=sid;m.seq=0;m.outbox=[];m.downSince="all";m.fromInbox=true;S.leads.push(m);added=m;
    queueUp(m,{k:"open",name:m.name,bank:m.bank,product:m.product,greeting:m.history[0].text,ts:Date.now()});});
-  inboxBusy=false;save();if(added){S.active=added.id;save();render();show("c");toast(added);var gh=added.history[0];
+  inboxBusy=false;if(lastBackend)setBackend(lastBackend);save();if(added){S.active=added.id;save();render();show("c");toast(added);var gh=added.history[0];
    checkBackend().then(function(ok){if(ok)ttsFor(gh).then(function(){render();}).catch(function(){});});if(S.autoSpeak)speakMsg(gh,null);}
  }).catch(function(){inboxBusy=false;});}
 load();linkFromHash();
