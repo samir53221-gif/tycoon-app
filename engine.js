@@ -121,7 +121,7 @@ function hasName(nt,name){var n=norm(name).trim();if(!n)return false;if(n==="u s
 function mentionsForeign(bank,text){var nt=norm(text);return foreignNames(bank).filter(function(n){return hasName(nt,n);});}
 function scrubForeign(bank,text){var out=text;mentionsForeign(bank,text).sort(function(a,b){return b.length-a.length;}).forEach(function(n){out=out.replace(new RegExp("\\b"+esc(n)+"\\b","ig"),"another institution");});return out;}
 function parseMoney(t){var m=MONEY.exec(String(t||"").replace(/usd/ig,""));if(!m)return null;return parseFloat(m[1].replace(/,/g,""))*(MULT[(m[2]||"").toLowerCase()]||1);}
-function moneyAfter(t,words){var m=new RegExp("(?:"+words+")[^\\d$]{0,25}(\\$?\\s*\\d[\\d,.]*\\s*(?:k|m|mm|thousand|million)?)(\\s*(?:a|per|/)\\s*(?:year|yr|annum)|\\s*annual(?:ly)?)?","i").exec(t);
+function moneyAfter(t,words){var m=new RegExp("(?:"+words+")[^\\d$]{0,25}(\\$?\\s*\\d[\\d,.]*\\s*(?:(?:k|mm|m|thousand|million)\\b)?)(\\s*(?:a|per|/)\\s*(?:year|yr|annum)|\\s*annual(?:ly)?)?","i").exec(t);
  if(!m)return [null,false];return [parseMoney(m[1]),!!m[2]];}
 function detectProduct(t){for(var i=0;i<PRODUCT_RX.length;i++)if(PRODUCT_RX[i][1].test(t||""))return PRODUCT_RX[i][0];return null;}
 function detectIntent(t){for(var i=0;i<INTENTS.length;i++)if(INTENTS[i][1].test(t||""))return INTENTS[i][0];return null;}

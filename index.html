@@ -47,14 +47,19 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .lead button{background:none;border:1px solid var(--gold);color:var(--gold);border-radius:10px;padding:4px 10px}
 .small{font-size:11px;color:var(--mut);line-height:1.4}
 .flag{color:#f0a020;font-size:12px}
+.pill{display:none;margin-top:3px;font-size:11px;color:#bff0dc;background:rgba(63,182,139,.18);border:1px solid var(--ok);border-radius:10px;padding:1px 8px}
+.off{border-color:var(--gold)!important;background:#1d2a45!important}
+.sys{align-self:center;font-size:12px;color:var(--ok);background:none;padding:2px 8px}
+.finish{display:none;margin:0;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#14324f;color:var(--gold);font-weight:700;font-size:14px;width:100%}
 </style>
 </head>
 <body>
-<header><img src="./icons/icon-180.png" alt="Tycoon"><div class="t"><b id="hdrBank">BMO Bank Loan Assistant</b><span id="hdrSub">Powered for your bank · demo</span></div></header>
+<header><img src="./icons/icon-180.png" alt="Tycoon"><div class="t"><b id="hdrBank">BMO Bank Loan Assistant</b><span id="hdrSub">Powered for your bank · demo</span><span id="linkPill" class="pill">🔗 Linked to Bank Officer</span></div></header>
 <div class="tabs"><button id="tabCust" class="on">Customer</button><button id="tabOff">Bank Officer</button></div>
 <main>
 <section id="vCust" class="view on">
  <div class="sub"><span id="who">Customer: Ahmed</span><span style="display:flex;gap:10px;align-items:center"><select id="voiceSel" aria-label="Voice" style="background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;font-size:12px;padding:2px 4px"><option value="m">Male voice</option><option value="f">Female voice</option></select><label><input type="checkbox" id="autoSpeak"> Auto-speak</label></span></div>
+ <button type="button" class="finish" id="finish">📤 Finish &amp; Send Full File to Bank Officer</button>
  <div id="msgs" aria-live="polite"></div>
  <form class="bar" id="form" autocomplete="off">
   <button type="button" class="rb mic" id="mic" title="Voice note">🎤</button>
@@ -72,11 +77,16 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
    <label>Officer note (no SSN / account numbers)</label><textarea id="oNote" rows="2" maxlength="300">Called the bank about a residential mortgage.</textarea>
    <button class="btn" id="start">Start Outreach</button>
   </div>
+  <div class="card"><h3>Conversation file (active customer)</h3>
+   <div class="small">Full transcript with timestamps + collected details. The PDF case file is also sent to the bank officer on Telegram (@Tiqon_bot).</div>
+   <button class="btn" id="dlPdf">Download Full Conversation File (PDF)</button>
+   <button class="btn ghost" id="dlTxt">Download Full Conversation File (TXT)</button>
+  </div>
   <div class="card"><h3>Leads on this phone</h3><div id="leads"></div></div>
   <div class="card"><h3>Compliance queue (officer only)</h3><div id="flags" class="small">No flags.</div></div>
   <div class="card"><h3>Phone calls</h3><div class="small">Inbound / outbound phone calls on a real number use the same memory and bank policy, and need a paid telephony line (e.g. Twilio). Not enabled — nothing is charged.</div></div>
   <button class="btn ghost" id="reset">Reset demo (clear memory on this phone)</button>
-  <div class="small">DEMO simulation profiles built from public bank web pages (Dec 2026); not affiliated with or endorsed by any bank. The assistant never approves, declines, or quotes rates — a licensed loan officer decides. Everything is stored only on this device.</div>
+  <div class="small">DEMO simulation profiles built from public bank web pages (Dec 2026); not affiliated with or endorsed by any bank. The assistant never approves, declines, or quotes rates — a licensed loan officer decides. Conversations are stored on this device; a conversation opened from a bank officer's link is also shared with that officer through an encrypted HTTPS relay (sensitive numbers redacted first).</div>
  </div>
 </section>
 </main>

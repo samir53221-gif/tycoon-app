@@ -1,9 +1,42 @@
 (function(){
 "use strict";
 var E=window.TycoonEngine,KEY="tycoon.app.v1",S;
+/* Live link to the bank officer on Telegram (@Tiqon_bot) through a free public relay (ntfy.sh, CORS *). The sync id is a 128-bit random
+   id that arrives ONLY in the URL fragment (#sync=...), so it is never sent to GitHub or in a Referer. Customer text is redacted first. */
+var RELAY="https://ntfy.sh",SYNC_RX=/^[0-9a-f]{32}$/;
 function $(id){return document.getElementById(id);}
 function load(){try{S=JSON.parse(localStorage.getItem(KEY)||"null");}catch(e){S=null;}
  if(!S||!S.leads||!S.leads.length){var m=E.newSession({name:"Ahmed",bank:"bmo",product:"mortgage",note:"Called the bank about a residential mortgage."});S={leads:[m],active:m.id,autoSpeak:false};save();}}
+function linkFromHash(){var h=location.hash||"";if(h.indexOf("sync=")<0)return;var q=new URLSearchParams(h.slice(1)),sid=(q.get("sync")||"").toLowerCase();
+ try{history.replaceState(null,"",location.pathname+location.search);}catch(e){}
+ if(!SYNC_RX.test(sid))return;for(var i=0;i<S.leads.length;i++)if(S.leads[i].sync===sid){S.active=S.leads[i].id;save();return;}
+ var m=E.newSession({name:q.get("name")||"",bank:q.get("bank")||"bmo",product:q.get("product")||"mortgage",note:q.get("note")||""});
+ m.sync=sid;m.seq=0;m.outbox=[];m.downSince="all";S.leads.push(m);S.active=m.id;save();
+ queueUp(m,{k:"open",name:m.name,bank:m.bank,product:m.product,greeting:m.history[0].text,ts:Date.now()});}
+var flushing=false;
+function queueUp(m,p){if(!m.sync)return;(m.outbox=m.outbox||[]).push(p);save();flush();}
+function flush(){if(flushing)return;var m=null;for(var i=0;i<S.leads.length;i++)if(S.leads[i].sync&&S.leads[i].outbox&&S.leads[i].outbox.length){m=S.leads[i];break;}
+ if(!m)return;flushing=true;var p=m.outbox[0];
+ fetch(RELAY+"/tycoon-up-"+m.sync,{method:"POST",body:JSON.stringify(p),referrerPolicy:"no-referrer",cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("relay "+r.status);
+  m.outbox.shift();save();flushing=false;setStatus();flush();}).catch(function(){flushing=false;setStatus("retrying");setTimeout(flush,5000);});}
+function pollDown(){var m=cur();if(!m||!m.sync||document.hidden)return;
+ fetch(RELAY+"/tycoon-down-"+m.sync+"/json?poll=1&since="+encodeURIComponent(m.downSince||"all"),{cache:"no-store",referrerPolicy:"no-referrer"}).then(function(r){return r.text();}).then(function(t){
+  var got=false;t.split("\n").forEach(function(l){if(!l.trim())return;var ev;try{ev=JSON.parse(l);}catch(e){return;}if(ev.event!=="message")return;m.downSince=ev.id;
+   var p;try{p=JSON.parse(ev.message);}catch(e){return;}if(p&&p.k==="officer"&&p.text){m.history.push({role:"off",text:"Message from your "+E.BANKS[m.bank].name+" loan officer"+(p.officer?" ("+p.officer+")":"")+": "+E.redact(p.text),ts:Date.now()});got=true;}});
+  save();if(got&&m.id===cur().id){render();if(S.autoSpeak)speak(m.history[m.history.length-1].text,lastBtn());}}).catch(function(){});}
+function setStatus(x){var m=cur(),p=$("linkPill"),f=$("finish");if(!p)return;p.style.display=m&&m.sync?"inline-block":"none";f.style.display=m&&m.sync?"block":"none";
+ p.textContent=x==="retrying"?"🔗 Linked to Bank Officer · reconnecting…":"🔗 Linked to Bank Officer";}
+function finishSend(){var m=cur();if(!m.sync){alert("This conversation isn't linked to a bank officer.");return;}
+ queueUp(m,{k:"finish",reason:"customer_button",facts:m.facts,stage:m.stage,ts:Date.now()});
+ m.history.push({role:"sys",text:"✓ Your full conversation and details were sent to your "+E.BANKS[m.bank].name+" loan officer.",ts:Date.now()});save();render();}
+function transcriptText(m){var b=E.BANKS[m.bank],L=["Tycoon - Full Conversation File","Customer: "+(m.name||"-")+" | Bank: "+b.name+" | Loan: "+E.LABEL[m.product]+" | Stage: "+m.stage,"Created: "+m.created,"","Collected details:"];
+ Object.keys(m.facts||{}).forEach(function(k){L.push("- "+k+": "+m.facts[k]);});if(!Object.keys(m.facts||{}).length)L.push("- (none yet)");
+ L.push("","Transcript:");m.history.forEach(function(h){L.push("["+(h.ts?new Date(h.ts).toLocaleString():"")+"] "+({me:"Customer",bot:"Tycoon",off:"Bank Officer",sys:"System"}[h.role]||h.role)+": "+h.text);});
+ L.push("","The assistant never approves, declines, or quotes rates - a licensed loan officer decides. SSN / card numbers are redacted.");return L.join("\n");}
+function dlTxt(){var m=cur(),blob=new Blob([transcriptText(m)],{type:"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="tycoon-conversation-"+(m.name||"customer")+".txt";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);}
+function dlPdf(){var m=cur(),w=window.open("","_blank");var esc=function(s){return String(s).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c];});};
+ var html="<html><head><meta name=viewport content='width=device-width'><title>Tycoon conversation</title><style>body{font-family:-apple-system,Arial;padding:18px;font-size:13px}pre{white-space:pre-wrap}</style></head><body><pre>"+esc(transcriptText(m))+"</pre><script>setTimeout(function(){print()},300)<\/script></body></html>";
+ if(w){w.document.write(html);w.document.close();}else{alert("Allow pop-ups to save as PDF, or use the TXT download.");}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 function cur(){for(var i=0;i<S.leads.length;i++)if(S.leads[i].id===S.active)return S.leads[i];return S.leads[0];}
 var voices=[];function loadVoices(){try{voices=speechSynthesis.getVoices()||[];}catch(e){}}
@@ -30,13 +63,13 @@ function speak(t,btn){var p=plan(t),label=btn?btn.textContent:"";
   if(s.clip){player.onended=next;player.onerror=next;player.src="./audio/"+(S.voice==="f"?"f/":"")+s.clip+".mp3";var pr=player.play();if(pr&&pr.catch)pr.catch(function(){if(playing===job)stopAll();});}
   else{if(!("speechSynthesis" in window)){next();return;}try{var u=new SpeechSynthesisUtterance(s.tts.replace(/^- /,""));u.lang="en-US";var vv=pickVoice();if(vv)u.voice=vv;u.rate=0.98;u.onend=next;u.onerror=next;speechSynthesis.speak(u);}catch(e){next();}}}
  next();}
-function bubble(h){var d=document.createElement("div");d.className="msg "+(h.role==="me"?"me":"bot");d.textContent=h.text;
+function bubble(h){var d=document.createElement("div");d.className="msg "+(h.role==="me"?"me":h.role==="off"?"bot off":h.role==="sys"?"sys":"bot");d.textContent=h.text;if(h.role==="sys")return d;
  if(h.role!=="me"){var b=document.createElement("button");b.className="play";b.type="button";b.textContent=isStudio(plan(h.text))?"▶ Play voice note":"▶ Play (live voice)";b.onclick=function(){speak(h.text,b);};d.appendChild(document.createElement("br"));d.appendChild(b);h._btn=b;}
  return d;}
 function lastBtn(){var b=document.querySelectorAll("#msgs .play");return b.length?b[b.length-1]:null;}
 function render(){var m=cur(),b=E.BANKS[m.bank];$("hdrBank").textContent=b.name+" Loan Assistant";$("hdrSub").textContent=E.LABEL[m.product]+" · demo";
  $("who").textContent="Customer: "+(m.name||"(new)");$("autoSpeak").checked=!!S.autoSpeak;$("voiceSel").value=S.voice==="f"?"f":"m";
- var box=$("msgs");box.innerHTML="";m.history.forEach(function(h){box.appendChild(bubble(h));});box.scrollTop=box.scrollHeight;renderOfficer();}
+ var box=$("msgs");box.innerHTML="";m.history.forEach(function(h){box.appendChild(bubble(h));});box.scrollTop=box.scrollHeight;renderOfficer();setStatus();}
 function renderOfficer(){var L=$("leads");L.innerHTML="";S.leads.slice().reverse().forEach(function(m){var r=document.createElement("div");r.className="lead";
  var s=document.createElement("div");s.innerHTML="";var t=document.createElement("b");t.textContent=(m.name||"(no name)");s.appendChild(t);
  s.appendChild(document.createTextNode(" · "+E.BANKS[m.bank].name+" · "+m.product+" · "+m.stage+(m.facts.amount?" · $"+Number(m.facts.amount).toLocaleString():"")+(m.id===S.active?" (active)":"")));
@@ -47,8 +80,10 @@ function fillProducts(){var b=E.BANKS[$("oBank").value];var p=$("oProd");p.inner
 function show(w){$("vCust").classList.toggle("on",w==="c");$("vOff").classList.toggle("on",w!=="c");$("tabCust").classList.toggle("on",w==="c");$("tabOff").classList.toggle("on",w!=="c");if(w==="c"){var x=$("msgs");x.scrollTop=x.scrollHeight;}}
 function send(text){text=(text||"").trim();if(!text)return;var m=cur();var reply=E.respond(m,text);
  m.history.push({role:"me",text:E.redact(text),ts:Date.now()});m.history.push({role:"bot",text:reply,ts:Date.now()});
+ if(m.sync){m.seq=(m.seq||0)+1;queueUp(m,{k:"turn",n:m.seq,me:E.redact(text),bot:reply,facts:m.facts,stage:m.stage,ts:Date.now()});}
  if(m.history.length>400)m.history=m.history.slice(-400);if(m.qa.length>200)m.qa=m.qa.slice(-200);save();render();if(S.autoSpeak)speak(reply,lastBtn());}
-load();
+load();linkFromHash();
+window.addEventListener("hashchange",function(){linkFromHash();render();show("c");});
 E.BANK_IDS.forEach(function(id){var o=document.createElement("option");o.value=id;o.textContent=E.BANKS[id].name;$("oBank").appendChild(o);});
 $("oBank").onchange=fillProducts;fillProducts();
 $("tabCust").onclick=function(){show("c");};$("tabOff").onclick=function(){show("o");};
@@ -65,6 +100,7 @@ mic.onclick=function(){if(!SR){alert("Voice input isn't available in this browse
  rec.onresult=function(ev){var t="";for(var i=0;i<ev.results.length;i++){t+=ev.results[i][0].transcript;}$("inp").value=t;if(ev.results[ev.results.length-1].isFinal)finalT=t;};
  rec.onerror=function(){};rec.onend=function(){mic.classList.remove("rec");rec=null;var t=finalT||$("inp").value;if(t.trim()){$("inp").value="";send(t);}};
  try{rec.start();}catch(e){mic.classList.remove("rec");rec=null;}};
-render();
+$("finish").onclick=finishSend;$("dlTxt").onclick=dlTxt;$("dlPdf").onclick=dlPdf;
+render();flush();setInterval(pollDown,6000);setTimeout(pollDown,800);document.addEventListener("visibilitychange",function(){if(!document.hidden){pollDown();flush();}});
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){});});}
 })();
