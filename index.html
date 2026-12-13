@@ -20,6 +20,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI"
 header{padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:var(--navy);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
 header img{width:36px;height:36px;border-radius:9px}
 header .t{flex:1;min-width:0}header .t b{display:block;font-size:16px}header .t span{font-size:12px;color:var(--mut)}
+.ver{font-size:11px;color:var(--mut);border:1px solid var(--line);border-radius:9px;padding:2px 7px;letter-spacing:.3px}
+.rf{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--gold);font-size:18px;line-height:1;padding:0;flex:none}
+.rf.spin{animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .tabs{display:flex;background:var(--panel);border-bottom:1px solid var(--line)}
 .tabs button{flex:1;padding:11px 0;background:none;border:0;color:var(--mut);font-size:15px;font-weight:600;border-bottom:3px solid transparent}
 .tabs button.on{color:var(--gold);border-bottom-color:var(--gold)}
@@ -48,13 +51,15 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .small{font-size:11px;color:var(--mut);line-height:1.4}
 .flag{color:#f0a020;font-size:12px}
 .pill{display:none;margin-top:3px;font-size:11px;color:#bff0dc;background:rgba(63,182,139,.18);border:1px solid var(--ok);border-radius:10px;padding:1px 8px}
+.pill.ai{color:#cfe3ff;background:rgba(80,140,255,.18);border-color:#5b8cff}.pill.offm{color:#ffd9a8;background:rgba(240,160,32,.15);border-color:#f0a020}
+.think{opacity:.75;font-style:italic}
 .off{border-color:var(--gold)!important;background:#1d2a45!important}
 .sys{align-self:center;font-size:12px;color:var(--ok);background:none;padding:2px 8px}
 .finish{display:none;margin:0;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:#14324f;color:var(--gold);font-weight:700;font-size:14px;width:100%}
 </style>
 </head>
 <body>
-<header><img src="./icons/icon-180.png" alt="Tycoon"><div class="t"><b id="hdrBank">BMO Bank Loan Assistant</b><span id="hdrSub">Powered for your bank · demo</span><span id="linkPill" class="pill">🔗 Linked to Bank Officer</span></div></header>
+<header><img src="./icons/icon-180.png" alt="Tycoon"><div class="t"><b id="hdrBank">BMO Bank Loan Assistant</b><span id="hdrSub">Powered for your bank · demo</span><span id="linkPill" class="pill">🔗 Linked to Bank Officer</span> <span id="aiPill" class="pill ai">🤖 AI Live</span></div><span class="ver" id="ver">v5</span><button type="button" class="rf" id="refresh" title="Check for new bank orders / update" aria-label="Check for new bank orders">↻</button></header>
 <div class="tabs"><button id="tabCust" class="on">Customer</button><button id="tabOff">Bank Officer</button></div>
 <main>
 <section id="vCust" class="view on">
@@ -90,6 +95,27 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
  </div>
 </section>
 </main>
+<script>
+window.TYCOON_VERSION="v5";
+(function(){
+ if(!("serviceWorker" in navigator))return;
+ var sw=navigator.serviceWorker,hadCtrl=!!sw.controller,reg=null;
+ /* A new version took over: reload ONCE (never in a loop) so the Home Screen app shows it immediately. */
+ sw.addEventListener("controllerchange",function(){
+  if(!hadCtrl){hadCtrl=true;return;}
+  var k="tycoon_sw_reload",last=0;try{last=+sessionStorage.getItem(k)||0;}catch(e){}
+  if(Date.now()-last<20000)return;try{sessionStorage.setItem(k,String(Date.now()));}catch(e){}
+  location.reload();
+ });
+ function upd(){try{if(reg)return reg.update().catch(function(){});}catch(e){}return Promise.resolve();}
+ window.tycoonCheckUpdate=upd;
+ sw.register("./sw.js",{updateViaCache:"none"}).then(function(r){reg=r;upd();}).catch(function(){});
+ window.addEventListener("load",upd);
+ window.addEventListener("pageshow",upd);
+ document.addEventListener("visibilitychange",function(){if(!document.hidden)upd();});
+ setInterval(function(){if(!document.hidden)upd();},60000);
+})();
+</script>
 <script src="./engine.js"></script>
 <script src="./audio-manifest.js"></script>
 <script src="./app.js"></script>
