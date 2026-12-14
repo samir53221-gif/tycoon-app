@@ -1,6 +1,6 @@
 /* Tycoon service worker v5: NETWORK-FIRST (cache:'no-store', bypasses the browser HTTP cache) for pages, JS, CSS and the manifest;
    CACHE-FIRST only for the immutable /audio/*.mp3 voice notes (served with Range support so iOS Safari can play them). */
-var VERSION="v5",CACHE="tycoon-shell-v5";
+var VERSION="v6",CACHE="tycoon-shell-v6";
 var SHELL=["./","./index.html","./engine.js","./app.js","./audio-manifest.js","./manifest.json","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install",function(e){
  self.skipWaiting();
@@ -8,7 +8,7 @@ self.addEventListener("install",function(e){
 });
 self.addEventListener("activate",function(e){
  e.waitUntil(caches.keys().then(function(keys){
-  var upgraded=keys.some(function(k){return /^tycoon-shell-v[1-4]$/.test(k);});
+  var upgraded=keys.some(function(k){return /^tycoon-shell-v[1-5]$/.test(k);});
   return Promise.all(keys.filter(function(k){return k!==CACHE;}).map(function(k){return caches.delete(k);})).then(function(){return self.clients.claim();}).then(function(){
    /* An old (v1-v4) page cannot reload itself: reload every open window once so the Home Screen app shows the new version immediately. */
    if(!upgraded)return;

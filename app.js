@@ -81,6 +81,7 @@ function fillProducts(){var b=E.BANKS[$("oBank").value];var p=$("oProd");p.inner
 function show(w){$("vCust").classList.toggle("on",w==="c");$("vOff").classList.toggle("on",w!=="c");$("tabCust").classList.toggle("on",w==="c");$("tabOff").classList.toggle("on",w!=="c");if(w==="c"){var x=$("msgs");x.scrollTop=x.scrollHeight;}}
 function finishReply(m,me,reply,meta){var h={role:"bot",text:reply,ts:Date.now()};if(meta){if(meta.audio)h.audio=meta.audio;if(meta.lang)h.lang=meta.lang;if(meta.ai)h.ai=true;}
  m.history.push(h);
+ if(h.audio&&/^https:/.test(h.audio)){h.audioG=gender();loadAudio(h.audio).catch(function(){});}
  if(m.sync){m.seq=(m.seq||0)+1;queueUp(m,{k:"turn",n:m.seq,me:me,bot:reply,facts:m.facts,stage:m.stage,ts:Date.now()});}
  if(m.history.length>400)m.history=m.history.slice(-400);if(m.qa.length>200)m.qa=m.qa.slice(-200);save();render();
  if(S.autoSpeak&&m.id===cur().id)speakMsg(h,lastBtn());}
@@ -108,16 +109,16 @@ function gender(){return S.voice==="f"?"female":"male";}
 function officerInstr(m){return ((m.note||"")+"\nOpening message the customer received: "+((m.history[0]&&m.history[0].text)||"")).slice(0,2500);}
 function aiChat(m,me,prior){var b=E.BANKS[m.bank];
  return tfetch(S.backend+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},referrerPolicy:"no-referrer",cache:"no-store",
-  body:JSON.stringify({bank_id:m.bank,bank_name:b.name,customer_name:m.name||"",lead_id:m.sync||"",officer_instructions:officerInstr(m),history:prior,message:me,voice_gender:gender(),async_audio:true})},30000)
+  body:JSON.stringify({bank_id:m.bank,bank_name:b.name,customer_name:m.name||"",lead_id:m.sync||"",officer_instructions:officerInstr(m),history:prior,message:me,voice_gender:gender(),async_audio:true,client_tz:(function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){return "";}})()})},30000)
   .then(function(r){if(!r.ok)throw new Error("ai "+r.status);return r.json();}).then(function(d){if(!d||!d.text)throw new Error("empty");return d;});}
 function ttsFor(h){return tfetch(S.backend+"/tts",{method:"POST",headers:{"Content-Type":"application/json"},referrerPolicy:"no-referrer",cache:"no-store",
   body:JSON.stringify({text:h.text,voice_gender:gender(),lead_id:(cur()&&cur().sync)||"",async_audio:true})},20000).then(function(r){if(!r.ok)throw new Error("tts");return r.json();})
   .then(function(d){if(!d.audio_url)throw new Error("no audio");h.audio=d.audio_url;h.audioG=gender();save();return h.audio;});}
 var SILENT="data:audio/mpeg;base64,SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYxLjcuMTAzAAAAAAAAAAAAAAD/83DAAAAAAAAAAAAASW5mbwAAAA8AAAAIAAAD+gBHR0dHR0dHR0dHR0diYmJiYmJiYmJiYmJ8fHx8fHx8fHx8fHx8lpaWlpaWlpaWlpaWsbGxsbGxsbGxsbGxscvLy8vLy8vLy8vLy+Xl5eXl5eXl5eXl5eX///////////////8AAAAATGF2YzYxLjE5AAAAAAAAAAAAAAAAJALUAAAAAAAAA/rLK5WzAAAAAAAAAAAAAAAAAP/zQMQAAAADSAAAAABMQU1FMy4xMDBVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxFsAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
-var blobs={};
-function loadAudio(u){if(!/^https:/.test(u))return Promise.resolve(u);if(blobs[u])return Promise.resolve(blobs[u]);
- return tfetch(u,{cache:"force-cache",referrerPolicy:"no-referrer"},115000).then(function(r){if(!r.ok)throw new Error("audio "+r.status);return r.blob();})
-  .then(function(b){if(!b||b.size<1000)throw new Error("audio small");var x=URL.createObjectURL(b.type?b:new Blob([b],{type:"audio/mpeg"}));blobs[u]=x;return x;});}
+var blobs={},inflight={};
+function loadAudio(u){if(!/^https:/.test(u))return Promise.resolve(u);if(blobs[u])return Promise.resolve(blobs[u]);if(inflight[u])return inflight[u];
+ return inflight[u]=tfetch(u,{cache:"force-cache",referrerPolicy:"no-referrer"},115000).then(function(r){if(!r.ok)throw new Error("audio "+r.status);return r.blob();})
+  .then(function(b){if(!b||b.size<1000)throw new Error("audio small");var x=URL.createObjectURL(b.type?b:new Blob([b],{type:"audio/mpeg"}));blobs[u]=x;delete inflight[u];return x;},function(e){delete inflight[u];throw e;});}
 function unlockAudio(){try{if(playing)return;player.src=SILENT;var p=player.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}
 /* Natural voice first: the reply's own MP3 -> studio clip -> fresh /tts MP3 -> browser speech only as last resort. */
 function speakMsg(h,btn){
@@ -223,7 +224,7 @@ window.addEventListener("pagehide",function(){stopListening();});
 $("refresh").onclick=function(){var b=this;b.classList.add("spin");try{if(window.tycoonCheckUpdate)window.tycoonCheckUpdate();}catch(e){}
  inboxBusy=false;var before=S.leads.length;pollInbox();
  setTimeout(function(){b.classList.remove("spin");note(S.leads.length>before?"📩 New bank order received":"✓ Up to date · "+(window.TYCOON_VERSION||"")+" · no new bank orders",3500);},1500);};
-$("ver").textContent=window.TYCOON_VERSION||"v5";
+$("ver").textContent=window.TYCOON_VERSION||"v6";
 $("finish").onclick=finishSend;$("dlTxt").onclick=dlTxt;$("dlPdf").onclick=dlPdf;
 render();checkBackend();setInterval(function(){if(!document.hidden)checkBackend();},60000);flush();setInterval(pollDown,6000);setTimeout(pollDown,800);pollInbox();setInterval(pollInbox,4000);document.addEventListener("visibilitychange",function(){if(!document.hidden){pollInbox();pollDown();flush();checkBackend();}});
 })();
