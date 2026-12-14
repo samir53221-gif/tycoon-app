@@ -102,14 +102,26 @@ function aiPill(){var p=$("aiPill");if(!p)return;if(!S.backend||!aiChecked){p.st
 function setAi(v){aiLive=!!v;aiChecked=true;aiPill();}
 function tfetch(url,opt,ms){opt=opt||{};opt.headers=Object.assign({"X-Pinggy-No-Screen":"1"},opt.headers||{});var c=window.AbortController?new AbortController():null,t=null;if(c){opt.signal=c.signal;t=setTimeout(function(){try{c.abort();}catch(e){}},ms||25000);}
  return fetch(url,opt).then(function(r){if(t)clearTimeout(t);return r;},function(e){if(t)clearTimeout(t);throw e;});}
-function checkBackend(){if(!S.backend){aiPill();return Promise.resolve(false);}
- return tfetch(S.backend+"/health",{cache:"no-store",referrerPolicy:"no-referrer"},8000).then(function(r){return r.ok?r.json():null;}).then(function(j){setAi(!!(j&&j.ok));return aiLive;}).catch(function(){setAi(false);return false;});}
-function setBackend(u){u=String(u||"").replace(/\/+$/,"");if(!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(u)||u===S.backend)return;S.backend=u;save();checkBackend();}
+/* Primary backend = permanent Render free web service (fixed URL; may need up to ~60 s to wake after idle). The officer-inbox (ntfy) / tunnel URL is only a fallback.
+   checkBackend() probes both at once: the first healthy one is used immediately, and the primary takes over as soon as it answers. */
+var PRIMARY="https://tycoon-ai.onrender.com";
+function ping(u,ms){return tfetch(u+"/health",{cache:"no-store",referrerPolicy:"no-referrer"},ms).then(function(r){return r.ok?r.json():null;}).then(function(j){return !!(j&&j.ok);}).catch(function(){return false;});}
+var checking=null;
+function checkBackend(){if(checking)return checking;
+ if(S.backend&&S.backend!==PRIMARY&&!S.alt)S.alt=S.backend;   /* migrate: the old tunnel URL becomes the fallback */
+ if(!S.backend)S.backend=PRIMARY;
+ var done=0,any=false,alt=S.alt&&S.alt!==PRIMARY?S.alt:"",total=alt?2:1;
+ checking=new Promise(function(res){
+  function fin(){done++;if(done>=total){setAi(any);checking=null;res(any);}}
+  ping(PRIMARY,70000).then(function(ok){if(ok){any=true;S.backend=PRIMARY;save();setAi(true);}fin();});
+  if(alt)ping(alt,9000).then(function(ok){if(ok){any=true;if(!(aiLive&&S.backend===PRIMARY)){S.backend=alt;save();setAi(true);}}fin();});
+ });return checking;}
+function setBackend(u){u=String(u||"").replace(/\/+$/,"");if(!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(u)||u===S.alt||u===PRIMARY)return;S.alt=u;save();checkBackend();}
 function gender(){return S.voice==="f"?"female":"male";}
 function officerInstr(m){return ((m.note||"")+"\nOpening message the customer received: "+((m.history[0]&&m.history[0].text)||"")).slice(0,2500);}
 function aiChat(m,me,prior){var b=E.BANKS[m.bank];
  return tfetch(S.backend+"/chat",{method:"POST",headers:{"Content-Type":"application/json"},referrerPolicy:"no-referrer",cache:"no-store",
-  body:JSON.stringify({bank_id:m.bank,bank_name:b.name,customer_name:m.name||"",lead_id:m.sync||"",officer_instructions:officerInstr(m),history:prior,message:me,voice_gender:gender(),async_audio:true,client_tz:(function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){return "";}})()})},30000)
+  body:JSON.stringify({bank_id:m.bank,bank_name:b.name,customer_name:m.name||"",lead_id:m.sync||"",officer_instructions:officerInstr(m),history:prior,message:me,voice_gender:gender(),async_audio:true,client_tz:(function(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||"";}catch(e){return "";}})()})},65000)
   .then(function(r){if(!r.ok)throw new Error("ai "+r.status);return r.json();}).then(function(d){if(!d||!d.text)throw new Error("empty");return d;});}
 function ttsFor(h){return tfetch(S.backend+"/tts",{method:"POST",headers:{"Content-Type":"application/json"},referrerPolicy:"no-referrer",cache:"no-store",
   body:JSON.stringify({text:h.text,voice_gender:gender(),lead_id:(cur()&&cur().sync)||"",async_audio:true})},20000).then(function(r){if(!r.ok)throw new Error("tts");return r.json();})
@@ -224,7 +236,7 @@ window.addEventListener("pagehide",function(){stopListening();});
 $("refresh").onclick=function(){var b=this;b.classList.add("spin");try{if(window.tycoonCheckUpdate)window.tycoonCheckUpdate();}catch(e){}
  inboxBusy=false;var before=S.leads.length;pollInbox();
  setTimeout(function(){b.classList.remove("spin");note(S.leads.length>before?"📩 New bank order received":"✓ Up to date · "+(window.TYCOON_VERSION||"")+" · no new bank orders",3500);},1500);};
-$("ver").textContent=window.TYCOON_VERSION||"v6";
+$("ver").textContent=window.TYCOON_VERSION||"v7";
 $("finish").onclick=finishSend;$("dlTxt").onclick=dlTxt;$("dlPdf").onclick=dlPdf;
 render();checkBackend();setInterval(function(){if(!document.hidden)checkBackend();},60000);flush();setInterval(pollDown,6000);setTimeout(pollDown,800);pollInbox();setInterval(pollInbox,4000);document.addEventListener("visibilitychange",function(){if(!document.hidden){pollInbox();pollDown();flush();checkBackend();}});
 })();
