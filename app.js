@@ -176,7 +176,7 @@ function pollInbox(){if(inboxBusy||document.hidden)return;inboxBusy=true;
   inboxBusy=false;if(lastBackend)setBackend(lastBackend);save();if(added){S.active=added.id;save();render();show("c");toast(added);var gh=added.history[0];
    checkBackend().then(function(ok){if(ok)ttsFor(gh).then(function(){render();}).catch(function(){});});if(S.autoSpeak)speakMsg(gh,null);}
  }).catch(function(){inboxBusy=false;});}
-load();linkFromHash();
+langPref();load();linkFromHash();
 window.addEventListener("hashchange",function(){linkFromHash();render();show("c");});
 E.BANK_IDS.forEach(function(id){var o=document.createElement("option");o.value=id;o.textContent=E.BANKS[id].name;$("oBank").appendChild(o);});
 $("oBank").onchange=fillProducts;fillProducts();

@@ -1,6 +1,6 @@
 /* Tycoon service worker v5: NETWORK-FIRST (cache:'no-store', bypasses the browser HTTP cache) for pages, JS, CSS and the manifest;
    CACHE-FIRST only for the immutable /audio/*.mp3 voice notes (served with Range support so iOS Safari can play them). */
-var VERSION="v9",CACHE="tycoon-shell-v9";
+var VERSION="v10",CACHE="tycoon-shell-v10";
 var SHELL=["./","./index.html","./engine.js","./app.js","./audio-manifest.js","./manifest.json","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install",function(e){
  self.skipWaiting();
