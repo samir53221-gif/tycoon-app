@@ -118,7 +118,11 @@ function checkBackend(){if(checking)return checking;
   ping(PRIMARY,70000).then(function(ok){if(ok){any=true;S.backend=PRIMARY;save();setAi(true);}fin();});
   if(alt)ping(alt,9000).then(function(ok){if(ok){any=true;if(!(aiLive&&S.backend===PRIMARY)){S.backend=alt;save();setAi(true);}}fin();});
  });return checking;}
-function setBackend(u){u=String(u||"").replace(/\/+$/,"");if(!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(u)||u===S.alt||u===PRIMARY)return;S.alt=u;save();checkBackend();}
+var recheck=false;
+function setBackend(u){u=String(u||"").replace(/\/+$/,"");if(!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(u)||u===S.alt||u===PRIMARY)return;S.alt=u;save();
+ /* if a probe is already running (e.g. the dead primary at startup), re-check as soon as it finishes instead of waiting for the 60 s timer */
+ if(checking){if(!recheck){recheck=true;checking.then(function(){recheck=false;if(!aiLive)checkBackend();});}return;}
+ checkBackend();}
 function gender(){return S.voice==="f"?"female":"male";}
 function officerInstr(m){return ((m.note||"")+"\nOpening message the customer received: "+((m.history[0]&&m.history[0].text)||"")).slice(0,2500);}
 function aiChat(m,me,prior){var b=E.BANKS[m.bank];
